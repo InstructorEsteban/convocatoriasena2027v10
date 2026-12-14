@@ -39,6 +39,29 @@ const $$ = (s, r = document) => [...r.querySelectorAll(s)];
 const sinMovimiento = matchMedia("(prefers-reduced-motion: reduce)").matches;
 const p1 = $("#pantalla-1"), p2 = $("#pantalla-2");
 
+/* ==========================================================================
+   GOOGLE ANALYTICS 4  (medición de visitas y clics)
+   --------------------------------------------------------------------------
+   Pega aquí tu ID de medición (empieza por "G-"). Mientras diga G-XXXXXXXXXX
+   no se envía ningún dato. Eventos que se registran:
+     · page_view            → cada ventana vista (Inicio, Destinos, Cómo funciona…)
+     · seleccionar_destino  → clic en una de las 5 familias (parámetro: destino)
+     · ir_a_inscripcion     → clic en "ACTIVAR MI PASAPORTE" (parámetro: destino)
+     · clic_contacto        → clic en correo, mapa o redes sociales
+   ========================================================================== */
+const GA_ID = "G-WSR68DX6DV";
+const GA_ACTIVO = /^G-[A-Z0-9]{6,}$/.test(GA_ID) && GA_ID !== "G-WSR68DX6DV";
+window.dataLayer = window.dataLayer || [];
+function gtag() { dataLayer.push(arguments); }
+if (GA_ACTIVO) {
+  const sc = document.createElement("script");
+  sc.async = true; sc.src = "https://www.googletagmanager.com/gtag/js?id=" + GA_ID;
+  document.head.appendChild(sc);
+  gtag("js", new Date());
+  gtag("config", GA_ID, { send_page_view: false });   // las vistas se envían a mano, una por ventana
+}
+function medir(evento, parametros = {}) { if (GA_ACTIVO) gtag("event", evento, parametros); }
+
 /* ========================= ENLACES A FORMS ========================= */
 function urlFamilia(id) {
   const directo = (ENLACES_POR_FAMILIA[id] || "").trim();
@@ -215,6 +238,7 @@ let disparador = null;
 
 function abrirModal(id, desde) {
   disparador = desde;
+  medir("seleccionar_destino", { destino: FAMILIAS[id], destino_id: id });
   $("#m-familia").textContent = FAMILIAS[id];
   $("#m-icono").innerHTML = desde.closest(".tarjeta").querySelector(".icono").innerHTML;
   $("#m-ir").href = urlFamilia(id);
@@ -231,6 +255,13 @@ function cerrarModal() {
 }
 $(".tarjetas").addEventListener("click", (e) => { const b = e.target.closest(".elegir"); if (b) abrirModal(b.dataset.familia, b); });
 modal.addEventListener("click", (e) => { if (e.target.closest("[data-cerrar]")) cerrarModal(); });
+$("#m-ir").addEventListener("click", () => medir("ir_a_inscripcion", { destino: $("#m-familia").textContent }));
+document.addEventListener("click", (e) => {            // contactos
+  const a = e.target.closest("a[href]"); if (!a) return;
+  if (a.matches('a[href^="mailto:"]')) medir("clic_contacto", { tipo: "correo" });
+  else if (a.matches('a[href*="google.com/maps"]')) medir("clic_contacto", { tipo: "mapa" });
+  else if (a.classList.contains("red")) medir("clic_contacto", { tipo: "red_social", red: a.querySelector("h4")?.textContent });
+});
 document.addEventListener("keydown", (e) => {
   if (!modal.classList.contains("abierto")) return;
   if (e.key === "Escape") cerrarModal();
@@ -255,6 +286,10 @@ function cerrarMenu() { cabecera.classList.remove("abierto"); botonMenu.setAttri
 botonMenu.addEventListener("click", () => botonMenu.setAttribute("aria-expanded", String(cabecera.classList.toggle("abierto"))));
 document.addEventListener("pointerdown", (e) => { if (!e.target.closest(".top")) cerrarMenu(); });
 
+function vistaVentana(n) {
+  const v = VENTANAS[n - 1];
+  medir("page_view", { page_title: v.titulo, page_location: location.origin + location.pathname + v.hash, page_path: location.pathname + v.hash });
+}
 let actual = 1;
 const desdeHash = () => Math.max(1, VENTANAS.findIndex((v) => v.hash === location.hash) + 1);
 function ir(n, { historia = true } = {}) {
@@ -279,6 +314,7 @@ function ir(n, { historia = true } = {}) {
   cerrarMenu();
   if (historia) history.pushState({ n }, "", VENTANAS[n - 1].hash);
   document.title = VENTANAS[n - 1].titulo;
+  vistaVentana(n);
 }
 
 document.addEventListener("click", (e) => {
@@ -291,5 +327,5 @@ window.addEventListener("popstate", () => ir(desdeHash(), { historia: false }));
 
 /* ========================= INICIO ========================= */
 const inicial = desdeHash();
-if (inicial === 1) { sellar(p1, 1500, 1100); vuelo1.iniciar(); }   // sellos y avión de la portada
+if (inicial === 1) { vistaVentana(1); sellar(p1, 1500, 1100); vuelo1.iniciar(); }   // sellos y avión de la portada
 else { actual = 0; ir(inicial, { historia: false }); }
