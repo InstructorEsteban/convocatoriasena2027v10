@@ -50,15 +50,23 @@ const p1 = $("#pantalla-1"), p2 = $("#pantalla-2");
      · clic_contacto        → clic en correo, mapa o redes sociales
    ========================================================================== */
 const GA_ID = "G-WSR68DX6DV";
-const GA_ACTIVO = /^G-[A-Z0-9]{6,}$/.test(GA_ID) && GA_ID !== "G-WSR68DX6DV";
+const GA_LIMPIO = GA_ID.trim().toUpperCase();                    // tolera espacios o minúsculas al pegar
+const GA_ACTIVO = /^G-[A-Z0-9]{6,}$/.test(GA_LIMPIO) && GA_LIMPIO !== "G-XXXXXXXXXX";
+const GA_DEBUG = /[?&]debug_ga=1/.test(location.search);        // abre la página con ?debug_ga=1 para verla en DebugView
 window.dataLayer = window.dataLayer || [];
 function gtag() { dataLayer.push(arguments); }
 if (GA_ACTIVO) {
   const sc = document.createElement("script");
-  sc.async = true; sc.src = "https://www.googletagmanager.com/gtag/js?id=" + GA_ID;
+  sc.async = true; sc.src = "https://www.googletagmanager.com/gtag/js?id=" + GA_LIMPIO;
+  sc.onerror = () => console.warn("Google Analytics: el script fue BLOQUEADO (bloqueador de anuncios o Brave Shields).");
   document.head.appendChild(sc);
   gtag("js", new Date());
-  gtag("config", GA_ID, { send_page_view: false });   // las vistas se envían a mano, una por ventana
+  gtag("config", GA_LIMPIO, { send_page_view: false, debug_mode: GA_DEBUG });   // las vistas se envían a mano, una por ventana
+  console.info("Google Analytics ACTIVO con el ID " + GA_LIMPIO + (GA_DEBUG ? " (modo depuración)" : ""));
+} else {
+  console.info(/^(UA-|\d+$)/i.test(GA_LIMPIO)
+    ? "Google Analytics INACTIVO: ese no es un ID de medición. Debe empezar por G- (Administrar > Flujos de datos > tu flujo web)."
+    : "Google Analytics INACTIVO: falta pegar tu ID de medición (G-…) en GA_ID, dentro de js/script.js.");
 }
 function medir(evento, parametros = {}) { if (GA_ACTIVO) gtag("event", evento, parametros); }
 
